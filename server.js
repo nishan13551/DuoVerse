@@ -18,6 +18,28 @@ const urls = [
     .filter((x) => x.family === "IPv4" && !x.internal)
     .map((x) => x.address),
 ].map((ip) => "http://" + ip + ":" + port);
+import { createSocket } from "node:dgram";
+const discovery = createSocket("udp4");
+discovery.on("error", (error) => {
+  console.warn(
+    "Wi-Fi discovery unavailable. Use the room link.",
+    error.message,
+  );
+  discovery.close();
+});
+discovery.on("message", (packet, peer) => {
+  if (!/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(peer.address))
+    return;
+  if (packet.length !== 52) return;
+  const query = packet.toString("utf8");
+  if (/^DuoVerse\/1 find [a-f0-9-]{36}$/.test(query))
+    discovery.send(
+      query.replace(" find ", " here "),
+      peer.port,
+      peer.address,
+      () => {},
+    );
+});
 const files = assets();
 const lan =
   urls.find((url) =>
@@ -237,6 +259,7 @@ setInterval(() => {
   }
 }, 5000).unref();
 server.listen(port, "0.0.0.0", async () => {
+  discovery.bind(port);
   console.log(
     "DuoVerse • Open the same LAN address on both devices\n" + urls.join("\n"),
   );

@@ -1,5 +1,7 @@
 # DuoVerse
 
+[Download DuoVerse for Android](https://github.com/nishan13551/DuoVerse/releases/latest/download/DuoVerse.apk)
+
 Play 1v1 on two PCs, two phones, or a mix on the same trusted network. One computer runs the match server. Each player uses a separate browser window on their device. Practice works with a CPU opponent.
 
 ![Classic on mobile](docs/classic-mobile.png)
@@ -22,7 +24,7 @@ npm start
 
 ### Android 8 or newer
 
-Transfer the signed APK to Android and open it to install. Use a current Android System WebView. The landscape app includes offline **Practice**. For multiplayer start the PC server on port 8790, connect to the same trusted network and enter just the PC's private IPv4 address (for example `192.168.1.20`) in the app. Choose **Quick join** or enter the room code. Multiplayer loads the PC version inside WebView. Android Back returns from the server to the offline home. The app does not run a server.
+Transfer the signed APK to Android and open it to install. Use a current Android System WebView. The landscape app includes offline **Practice**. For multiplayer run Play.cmd on one PC and connect both phones to the same trusted Wi-Fi. Tap **Host a room** on one phone and **Quick join** on the other. If the PC is already hosting a room, just use **Quick join**. Android discovers the PC using UDP broadcast on port 8790. If the network blocks discovery, tap **Enter PC IP** and type the private IPv4 address printed by the PC without the port, then try again. Multiplayer loads the PC version inside WebView. Android Back returns from the server to the offline home. The app does not run a server.
 
 To build a development APK on Windows install JDK 17 and Android SDK platform 35 with Build Tools 35.0.0. Set JAVA_HOME and ANDROID_HOME. After npm ci, use your own debug keystore in PowerShell. Skip key generation if you already have one. Use the same password for the development key and store. Keep keys outside the repository.
 

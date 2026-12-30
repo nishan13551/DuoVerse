@@ -394,6 +394,18 @@ i {
   font-size: clamp(11px, 2vw, 18px);
   margin-top: 5px;
 }
+#manual {
+  font-size: 14px;
+  background: #513781;
+  color: white;
+  padding: 8px 12px;
+  display: block;
+  margin-bottom: 8px;
+}
+#servers {
+  display: block;
+  margin-bottom: 8px;
+}
 #ip {
   display: block;
   width: 100%;

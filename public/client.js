@@ -28,12 +28,41 @@ const send = (data) => {
     if (payload.length) ws.send(payload);
   }
 };
-function connect(init) {
+let searching = false;
+async function connect(init) {
   if (ws && ws.readyState < 2) return;
   const solo = app && init.cmd === "solo";
   let host = location.host;
   if (app && !solo) {
     let ip = $("ip").value.trim();
+    if ($("ip").hidden) {
+      if (searching) return;
+      if (!$("servers").hidden) ip = $("servers").value;
+      else {
+        searching = true;
+        $("error").textContent = "Finding DuoVerse on Wi-Fi…";
+        let hosts = [];
+        try {
+          const result = await fetch("/discover", { cache: "no-store" });
+          if (result.ok)
+            hosts = (await result.text()).split(",").filter(Boolean);
+        } catch {}
+        searching = false;
+        if (ws?.readyState === 1 || !$("ip").hidden) return;
+        if (!hosts.length) {
+          $("error").textContent =
+            "No PC found. Start Play.cmd on the same Wi-Fi or enter its IP.";
+          return;
+        }
+        if (hosts.length > 1) {
+          $("servers").replaceChildren(...hosts.map((h) => new Option(h, h)));
+          $("servers").hidden = false;
+          $("error").textContent = "Choose your PC and tap again.";
+          return;
+        }
+        ip = hosts[0];
+      }
+    }
     if (
       !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) ||
       ip.split(".").length !== 4 ||
@@ -115,7 +144,13 @@ function connect(init) {
   };
 }
 const saved = sessionStorage.duo;
-$("ip").hidden = !app;
+$("manual").hidden = !app;
+$("manual").onclick = () => {
+  $("servers").hidden = true;
+  $("ip").hidden = !$("ip").hidden;
+  $("manual").textContent = $("ip").hidden ? "Enter PC IP" : "Auto find";
+  $("error").textContent = "";
+};
 if (app) $("ip").value = localStorage.hostIP || "";
 $("quick").onclick = () => connect({ cmd: "quick" });
 const invited = location.hash.match(/^#join=(\d{4})$/)?.[1];

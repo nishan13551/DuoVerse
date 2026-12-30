@@ -29,6 +29,12 @@ public class MainActivity extends Activity {
             }
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest req) {
                 if (!"127.0.0.1".equals(req.getUrl().getHost())) return null;
+                if ("http://127.0.0.1:8791/discover".equals(req.getUrl().toString())) {
+                    byte[] data = Discovery.find().getBytes(java.nio.charset.StandardCharsets.US_ASCII);
+                    return new WebResourceResponse("text/plain", "UTF-8", 200, "OK",
+                        java.util.Collections.singletonMap("Cache-Control", "no-store"),
+                        new java.io.ByteArrayInputStream(data));
+                }
                 String file = req.getUrl().getPath().substring(1);
                 if (file.isEmpty()) file = "index.html";
                 String type = file.endsWith(".js") ? "text/javascript" :
