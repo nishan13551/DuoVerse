@@ -1,3 +1,4 @@
+import { integrate } from "./ball.js";
 // Coordinates match the side-view renderer. The hip rests 48 units above turf.
 const { abs, min, max, hypot, sign } = Math;
 const clamp = (v, a, b) => max(a, min(b, v));
@@ -102,15 +103,17 @@ export function stickStep(s, inputs) {
             ? -510
             : -328;
     b.safe = strikes.length > 1 ? 0.2 : 0.09;
+    b.kickSpin = strikes.length === 1 ? p.foot * (p.air ? 0.26 : -0.09) : 0;
     b.hit = s.t;
   }
   for (let n = 0; n < 4; n++) {
     const step = dt / 4;
     b.safe = max(0, (b.safe || 0) - step);
-    b.vy += 1120 * step;
-    b.vx *= 0.9995;
-    b.x += b.vx * step;
-    b.y += b.vy * step;
+    integrate(b, step, 1120, 0.002);
+    if (b.kickSpin) {
+      b.vy += b.kickSpin * b.vx * step;
+      b.kickSpin *= 0.993;
+    }
     b.angle = ((b.angle || 0) + (b.vx * step) / radius) % (2 * Math.PI);
     if (!b.safe)
       for (const p of s.p) {
@@ -120,6 +123,7 @@ export function stickStep(s, inputs) {
       }
     for (let x of [0, 1000]) collide(b, x, bar, 6, 0, 0, 0.85);
     if (b.y > floor - radius) {
+      b.kickSpin = 0;
       b.y = floor - radius;
       b.vy = abs(b.vy) < 75 ? 0 : -abs(b.vy) * 0.68;
       b.vx = sign(b.vx) * max(0, abs(b.vx) - (b.vy ? 9 : step * 170));

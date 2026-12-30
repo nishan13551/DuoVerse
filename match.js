@@ -1,3 +1,4 @@
+import { classicStep } from "./classic.js";
 import { stickStep } from "./stick.js";
 const { hypot, abs, sin, min, max } = Math,
   dt = 1 / 60;
@@ -202,8 +203,8 @@ export function tick(s, inputs) {
       s.left = 0;
     }
   }
-  if (s.m === 2) {
-    const scorer = stickStep(s, a);
+  if (s.m === 2 || s.m === 0) {
+    const scorer = s.m === 0 ? classicStep(s, inputs) : stickStep(s, a);
     if (scorer >= 0) award(s, scorer);
     return;
   }

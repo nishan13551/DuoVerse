@@ -10,7 +10,14 @@
       <div>
         <small>DUOVERSE &nbsp; / &nbsp; LOCAL MULTIPLAYER</small>
         <h1>Game on!</h1>
-        <button id="host">Host a room</button>
+        <input
+          hidden
+          id="ip"
+          aria-label="PC address"
+          placeholder="Host PC IP"
+          inputmode="decimal"
+        /><button id="host">Host a room</button>
+        <button id="quick">Quick join</button>
         <button id="solo">Practice</button>
         <form id="join">
           <input
@@ -30,6 +37,15 @@
         <b>DuoVerse</b><strong id="code"></strong><span id="status"></span
         ><button class="exit">Leave</button>
       </header>
+      <div hidden id="invite">
+        <img alt="Scan to join" />
+        <div>
+          Open on PC 2 or scan on phone<br /><input
+            readonly
+            aria-label="Invite link"
+          />
+        </div>
+      </div>
       <nav>
         <button id="soccer">⚽ Soccer</button
         ><button id="battle">⚡ Battle</button>

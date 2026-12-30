@@ -1,3 +1,7 @@
+import { writer } from "../input.js";
+import { Practice } from "./offline.js";
+let pack, origin, shoot;
+const app = location.origin === "http://127.0.0.1:8791";
 import { modes } from "./modes.js";
 import { render, aimAt } from "./view.js";
 const $ = (id) => document.getElementById(id);
@@ -16,11 +20,38 @@ let ws,
   pointer = null,
   aim = null;
 const send = (data) => {
-  if (ws?.readyState === 1 && ws.bufferedAmount < 5000)
-    ws.send(JSON.stringify(data));
+  if (ws?.readyState === 1 && ws.bufferedAmount < 5000) {
+    const payload =
+      data.cmd === "input" && !(ws instanceof Practice)
+        ? pack(data)
+        : JSON.stringify(data);
+    if (payload.length) ws.send(payload);
+  }
 };
 function connect(init) {
-  ws = new WebSocket("ws://" + location.host);
+  if (ws && ws.readyState < 2) return;
+  const solo = app && init.cmd === "solo";
+  let host = location.host;
+  if (app && !solo) {
+    let ip = $("ip").value.trim();
+    if (
+      !/^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(ip) ||
+      ip.split(".").length !== 4 ||
+      ip.split(".").some((n) => !/^(0|[1-9]\d{0,2})$/.test(n) || +n > 255)
+    ) {
+      $("error").textContent =
+        "Enter the host PC’s local IP, or choose Practice";
+      return;
+    }
+    host = ip + ":8790";
+    localStorage.hostIP = ip;
+    const action = init.cmd === "join" ? "join=" + init.key : init.cmd;
+    location.assign("http://" + host + "/#" + action);
+    return;
+  }
+  $("error").textContent = "";
+  pack = writer();
+  ws = solo ? new Practice() : new WebSocket("ws://" + host);
   ws.onopen = () => send(init);
   ws.onclose = () => {
     reset();
@@ -47,7 +78,22 @@ function connect(init) {
     if (a.token) {
       seat = a.seat;
       room = { key: a.key, token: a.token };
-      sessionStorage.duo = JSON.stringify(room);
+      if (!(ws instanceof Practice)) sessionStorage.duo = JSON.stringify(room);
+      if (!seat && init.cmd !== "solo" && a.lan) {
+        const base = app
+          ? "http://" + host
+          : /localhost|127\.0\.0\.1/.test(location.hostname)
+            ? a.lan
+            : location.origin;
+        const field = $("invite").querySelector("input");
+        field.value = base + "/#join=" + a.key;
+        field.onclick = () => {
+          field.select();
+          document.execCommand("copy");
+        };
+        $("invite").querySelector("img").src =
+          (app ? base : "") + "/invite/" + a.key + ".svg";
+      }
       $("code").textContent = "Room " + a.key;
       prev = "";
       return;
@@ -69,7 +115,15 @@ function connect(init) {
   };
 }
 const saved = sessionStorage.duo;
-if (saved) {
+$("ip").hidden = !app;
+if (app) $("ip").value = localStorage.hostIP || "";
+$("quick").onclick = () => connect({ cmd: "quick" });
+const invited = location.hash.match(/^#join=(\d{4})$/)?.[1];
+if (invited && JSON.parse(saved || "null")?.key !== invited)
+  connect({ cmd: "join", key: invited });
+else if (!app && !saved && ["#host", "#quick"].includes(location.hash))
+  connect({ cmd: location.hash.slice(1) });
+else if (saved) {
   room = JSON.parse(saved);
   connect({ cmd: "join", ...room });
 }
@@ -82,6 +136,7 @@ $("join").onsubmit = (e) => {
 function leave() {
   sessionStorage.removeItem("duo");
   room = null;
+  history.replaceState(null, "", location.pathname);
   location.reload();
 }
 document.querySelector(".exit").onclick = leave;
@@ -98,6 +153,7 @@ for (let [i, id] of ["soccer", "battle"].entries())
   };
 function menu() {
   const { mode, min, ready, solo } = state;
+  $("invite").hidden = !!seat || ready || solo;
   $("status").textContent = solo
     ? "Practice"
     : ready
@@ -216,7 +272,8 @@ function reset() {
   input = {};
   joy = [0, 0];
   pointer = null;
-  aim = null;
+  aim = origin = shoot = null;
+  $("pad").style.cssText = "";
   $("pad").firstChild.style.transform = "";
 }
 function transmit() {
@@ -257,12 +314,26 @@ window.onblur = () => {
   transmit();
 };
 function move(e) {
+  if (shoot?.id === e.pointerId) {
+    aim = [
+      seat ? 0 : 1000,
+      280 + Math.max(-43, Math.min(43, (e.clientY - shoot.y) * 1.25)),
+    ];
+    return;
+  }
   if (pointer === e.pointerId) {
     let r = $("pad").getBoundingClientRect(),
       x = e.clientX - r.x - r.width / 2,
       y = e.clientY - r.y - r.height / 2;
-    let d = Math.max(r.width * 0.35, Math.hypot(x, y));
-    joy = [x / d, y / d];
+    const radius = r.width * 0.34,
+      d = Math.hypot(x, y);
+    const power = Math.min(1, Math.max(0, (d / radius - 0.085) / 0.915));
+    joy = [(x / (d || 1)) * power, (y / (d || 1)) * power];
+    if (d > radius && origin) {
+      origin.x += x * (1 - radius / d);
+      origin.y += y * (1 - radius / d);
+      place();
+    }
     $("pad").firstChild.style.transform =
       "translate(" + joy[0] * 75 + "%," + joy[1] * 75 + "%)";
   } else if (game && e.target.tagName === "CANVAS" && game.m !== 2)
@@ -271,9 +342,24 @@ function move(e) {
 $("play").onpointermove = move;
 $("play").onpointerdown = (e) => {
   let k = e.target.dataset.key;
-  if (e.target.closest("#pad")) pointer = e.pointerId;
-  else if (k) input[k] = true;
-  else if (e.target.tagName === "CANVAS" && e.pointerType === "mouse")
+  if (k) {
+    input[k] = true;
+    if (k === "fire" && game.m === 0) shoot = { id: e.pointerId, y: e.clientY };
+  } else if (
+    pointer === null &&
+    (e.target.closest("#pad") ||
+      (e.pointerType === "touch" &&
+        ![1, 4].includes(game.m) &&
+        e.clientX < innerWidth * 0.46 &&
+        !e.target.closest("button")))
+  ) {
+    pointer = e.pointerId;
+    const r = $("pad").getBoundingClientRect();
+    origin = e.target.closest("#pad")
+      ? { x: r.x + r.width / 2, y: r.y + r.height / 2 }
+      : { x: e.clientX, y: e.clientY };
+    place();
+  } else if (e.target.tagName === "CANVAS" && e.pointerType === "mouse")
     input.fire = true;
   else if (e.target.tagName !== "CANVAS") return;
   e.target.setPointerCapture(e.pointerId);
@@ -282,13 +368,26 @@ $("play").onpointerdown = (e) => {
 };
 $("play").onpointerup = $("play").onpointercancel = (e) => {
   if (pointer === e.pointerId) {
-    pointer = null;
+    pointer = origin = null;
+    $("pad").style.cssText = "";
     joy = [0, 0];
     $("pad").firstChild.style.transform = "";
   } else if (e.target.dataset.key) input[e.target.dataset.key] = false;
   else if (e.target.tagName === "CANVAS") input.fire = false;
   transmit();
+  if (shoot?.id === e.pointerId) {
+    shoot = null;
+  }
 };
+function place() {
+  const pad = $("pad"),
+    r = pad.offsetWidth / 2;
+  Object.assign(pad.style, {
+    left: origin.x - r + "px",
+    top: origin.y - r + "px",
+    bottom: "auto",
+  });
+}
 function frame(t) {
   if (game)
     render(

@@ -1,21 +1,29 @@
 {
   "name": "duoverse",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Two-player LAN arcade with seven soccer modes and six battle games",
   "main": "server.js",
   "scripts": {
     "test": "node --test",
-    "start": "node server.js"
+    "start": "node server.js",
+    "context:stick": "repomix --compress --include stick.js,public/pitch.js,stick.test.js --output repomix-output.xml"
   },
   "keywords": [],
   "license": "MIT",
   "type": "module",
   "dependencies": {
+    "@colyseus/schema": "^5.0.53",
+    "esbuild": "^0.28.2",
+    "matter-js": "^0.20.0",
+    "phaser": "^4.3.0",
     "qrcode": "^1.5.4",
     "three": "^0.177.0",
     "ws": "^8.23.4"
   },
   "engines": {
     "node": ">=22"
+  },
+  "devDependencies": {
+    "repomix": "^1.20.0"
   }
 }

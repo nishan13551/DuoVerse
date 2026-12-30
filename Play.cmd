@@ -6,12 +6,13 @@ if errorlevel 1 (
  pause
  exit /b 1
 )
-if not exist node_modules\three\build\three.module.min.js (
- call npm ci
+if not exist node_modules\@colyseus\schema\package.json (
+ call npm ci --omit=dev
  if errorlevel 1 (
   pause
   exit /b 1
  )
 )
+set DUO_OPEN=1
 call npm start
 pause

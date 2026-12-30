@@ -1,3 +1,6 @@
+import cubic from "../node_modules/phaser/src/math/easing/cubic/InOut.js";
+import back from "../node_modules/phaser/src/math/easing/back/Out.js";
+import sine from "../node_modules/phaser/src/math/easing/sine/Out.js";
 // Side-on articulated players. The root follows the simulated hip, with
 // two-link legs and a rotating shoulder frame for the overhead strike.
 export const pitch = document.createElement("canvas");
@@ -107,12 +110,15 @@ function athlete(p, i, time) {
     squash = sin((PI * (p.land || 0)) / 0.14);
   const progress = p.spin ? 1 - p.spin / (p.air ? 0.44 : 0.28) : 0;
   const flip = p.air && p.spin,
-    power = sin(PI * progress);
+    power =
+      progress < 0.48
+        ? back(progress / 0.48, 1)
+        : 1 - cubic((progress - 0.48) / 0.52);
   const bounce = airborne ? 0 : 2 * sin(4 * time + i) + 3 * abs(stride);
   c.save();
   c.translate(p.x, p.y - 3);
   c.scale(1.11 * (p.spin ? p.foot : p.face), 1.07);
-  if (flip) c.rotate(-PI * 2 * progress);
+  if (flip) c.rotate(-PI * 2 * cubic(progress));
   function leg(j) {
     let a = airborne ? (j === 1 ? -0.48 : 1.12) : stride * j * 0.93 + 0.18 * j;
     let knee = airborne
@@ -251,7 +257,7 @@ function football(x, y, angle) {
 export function drawPitch(s, t, seat, lead) {
   const width = Math.round(pitch.clientWidth * min(devicePixelRatio, 2));
   if (!width) return;
-  if (width !== pitch.width) {
+  if (width !== pitch.width || pitch.height !== Math.round(width / 1.73)) {
     pitch.width = width;
     pitch.height = Math.round(width / 1.73);
   }
@@ -287,9 +293,43 @@ export function drawPitch(s, t, seat, lead) {
   for (let i = 0; i < 2; i++) {
     let p = pos(s.p[i], i);
     oval(p.x, 512, 39 - (464 - p.y) * 0.09, 7, "#20481966");
+    if (p.land > 0 || (abs(p.vx) > 160 && p.y >= 464)) {
+      c.save();
+      c.globalAlpha = 0.55;
+      for (let n = 0; n < 5; n++) {
+        const f = (s.t * 3 + n * 0.2) % 1;
+        oval(
+          p.x - Math.sign(p.vx || 1) * (18 + 48 * f),
+          510 - 13 * sin(f * PI),
+          6 * (1 - f),
+          4 * (1 - f),
+          white,
+        );
+      }
+      c.restore();
+    }
+    p.stride = (p.stride || 0) + (p.vx * lead) / 17;
+    p.spin = max(0, p.spin - lead);
     athlete(p, i, s.t + lead);
   }
   const b = pos(s.b, 2);
+  if (b.hit != null && s.t - b.hit < 0.32) {
+    const k = sine(min(1, (s.t - b.hit) / 0.32));
+    c.save();
+    c.globalAlpha = 1 - k;
+    for (let i = 0; i < 12; i++) {
+      const angle = i * 2.4,
+        len = (35 + 65 * k) * (i % 2 ? 0.7 : 1);
+      oval(
+        b.x + cos(angle) * len,
+        b.y + sin(angle) * len,
+        4,
+        3,
+        i % 2 ? white : yellow,
+      );
+    }
+    c.restore();
+  }
   oval(b.x, 512, 10 + b.y * 0.025, 4, "#28491a66");
   if (hypot(b.vx, b.vy) > 400) {
     history.push({ x: b.x, y: b.y, t });

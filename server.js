@@ -1,5 +1,7 @@
+import { execFile } from "node:child_process";
 import { createServer } from "node:http";
-import { readFileSync } from "node:fs";
+import { assets } from "./bundle.js";
+import { reader } from "./input.js";
 import { networkInterfaces } from "node:os";
 import { randomUUID, randomInt } from "node:crypto";
 import { WebSocketServer } from "ws";
@@ -16,34 +18,36 @@ const urls = [
     .filter((x) => x.family === "IPv4" && !x.internal)
     .map((x) => x.address),
 ].map((ip) => "http://" + ip + ":" + port);
-const files = new Map();
-for (let name of [
-  "index.html",
-  "client.js",
-  "view.js",
-  "beach.png",
-  "pitch.js",
-  "style.css",
-  "modes.js",
-  "three.module.min.js",
-  "three.core.min.js",
-  "hero.png",
-  "font.ttf",
-]) {
-  files.set(
-    "/" + name,
-    readFileSync(
-      (name.startsWith("three.") ? "node_modules/three/build/" : "public/") +
-        name,
-    ),
-  );
-}
+const files = assets();
+const lan =
+  urls.find((url) =>
+    /^http:\/\/(192\.168\.|10\.|172\.(1[6-9]|2\d|3[01])\.)/.test(url),
+  ) ||
+  urls[2] ||
+  urls[0];
 const server = createServer((req, res) => {
   if (req.url === "/favicon.ico") {
     res.writeHead(204);
     return res.end();
   }
   let path = req.url === "/" ? "/index.html" : req.url;
+  if (/^\/invite\/\d{4}\.svg$/.test(path)) {
+    const key = path.split("/")[2].split(".")[0];
+    if (rooms.has(key)) {
+      res.setHeader("Content-Type", "image/svg+xml");
+      const base =
+        urls.find(
+          (u) =>
+            u === "http://" + req.headers.host &&
+            !/localhost|127\.0\.0\.1/.test(u),
+        ) || lan;
+      QR.toString(base + "/#join=" + key, { type: "svg", margin: 1 }).then(
+        (svg) => res.end(svg),
+        () => res.end(),
+      );
+      return;
+    }
+  }
   if (!files.has(path)) {
     res.writeHead(404);
     return res.end();
@@ -51,6 +55,7 @@ const server = createServer((req, res) => {
   res.setHeader(
     "Content-Type",
     {
+      txt: "text/plain",
       css: "text/css",
       html: "text/html",
       js: "application/javascript",
@@ -79,17 +84,27 @@ wss.on("connection", (w) => {
     i = idx;
     r.ws[i] = w;
     r.input[i] = { x: 0, y: 0 };
-    send(w, { seat: i, key: r.key, token: r.tokens[i] });
+    send(w, { seat: i, key: r.key, token: r.tokens[i], lan });
   }
-  w.on("message", (raw) => {
+  const unpack = reader();
+  w.on("message", (raw, binary) => {
     let a;
     try {
-      a = JSON.parse(raw);
+      if (binary && (!r || raw.length > 48)) return;
+      a = binary ? unpack(raw) : JSON.parse(raw);
     } catch {
       return;
     }
     if (!a || typeof a !== "object") return;
     if (!r) {
+      if (a.cmd === "quick") {
+        const waiting = Array.from(rooms.values()).filter(
+          (r) => r.ws[0] && !r.solo && !r.ws[1] && !r.reserved && !r.match,
+        );
+        if (waiting.length === 1) seat(waiting[0], 1);
+        else send(w, { error: "Enter the host’s four digits" });
+        return;
+      }
       if (a.cmd === "host" || a.cmd === "solo") {
         if (rooms.size >= 50) return send(w, { error: "Server full" });
         let key;
@@ -225,6 +240,8 @@ server.listen(port, "0.0.0.0", async () => {
   console.log(
     "DuoVerse • Open the same LAN address on both devices\n" + urls.join("\n"),
   );
+  if (process.env.DUO_OPEN === "1" && process.platform === "win32")
+    execFile("rundll32.exe", ["url.dll,FileProtocolHandler", urls[0]]);
   if (urls[2])
-    console.log(await QR.toString(urls[2], { type: "terminal", small: true }));
+    console.log(await QR.toString(lan, { type: "terminal", small: true }));
 });

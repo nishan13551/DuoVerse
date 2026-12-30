@@ -1,7 +1,8 @@
+import { football, target } from "./football.js";
 import { drawPitch, pitch } from "./pitch.js";
-import * as T from "./three.module.min.js";
-const renderer = new T.WebGLRenderer({ antialias: true, alpha: false });
-const canvas = renderer.domElement;
+import * as T from "three";
+let renderer;
+const canvas = document.createElement("canvas");
 document.querySelector("#stage").append(canvas);
 const cam = new T.OrthographicCamera(-570, 570, 330, -330, 1, 3000);
 const scene = new T.Scene(),
@@ -273,6 +274,7 @@ function avatar(i) {
   return { g, limbs, shadow, flag, hp };
 }
 export function aimAt(e) {
+  if (e.target === pitch) return target(e);
   const b = canvas.getBoundingClientRect(),
     ray = new T.Raycaster();
   ray.setFromCamera(
@@ -290,12 +292,15 @@ export function aimAt(e) {
 }
 export function render(s, t, seat, lead) {
   const retro = s.m === 2;
-  canvas.hidden = retro;
-  pitch.hidden = !retro;
+  canvas.hidden = retro || s.m === 0;
+  pitch.hidden = !canvas.hidden;
+  document.getElementById("play").classList.toggle("classic", s.m === 0);
   document.getElementById("play").classList.toggle("retro", retro);
   if (retro) return drawPitch(s, t, seat, lead);
 
   if (s.hold > 0 || s.winner >= 0) lead = 0;
+  if (s.m === 0) return football(s, t, seat, lead);
+  renderer ??= new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
   if (mode !== s.m) stadium(s.m);
   const width = Math.round(
     canvas.clientWidth * Math.min(devicePixelRatio, 1.6),
