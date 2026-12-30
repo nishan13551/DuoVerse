@@ -1,0 +1,63 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" /><meta
+    name="viewport"
+    content="width=device-width,initial-scale=1,viewport-fit=cover"
+  /><title>DuoVerse • Arena</title
+  ><link rel="stylesheet" href="/style.css" />
+  <body>
+    <main id="home">
+      <div>
+        <small>DUOVERSE &nbsp; / &nbsp; LOCAL MULTIPLAYER</small>
+        <h1>Game on!</h1>
+        <button id="host">Host a room</button>
+        <button id="solo">Practice</button>
+        <form id="join">
+          <input
+            aria-label="Room code"
+            placeholder="Room code"
+            inputmode="numeric"
+            required
+            pattern="[0-9]{4}"
+            maxlength="4"
+          /><button>Join</button>
+        </form>
+        <p id="error"></p>
+      </div>
+    </main>
+    <section id="lobby" hidden>
+      <header>
+        <b>DuoVerse</b><strong id="code"></strong><span id="status"></span
+        ><button class="exit">Leave</button>
+      </header>
+      <nav>
+        <button id="soccer">⚽ Soccer</button
+        ><button id="battle">⚡ Battle</button>
+      </nav>
+      <div id="cards"></div>
+      <footer>
+        <span id="rules"></span
+        ><select id="minutes" aria-label="Match length">
+          <option value="2">2 min</option>
+          <option selected value="3">3 min</option>
+          <option value="5">5 min</option></select
+        ><button id="start">Play</button>
+      </footer>
+    </section>
+    <div id="play" hidden>
+      <div id="stage"></div>
+      <div id="score"></div>
+      <button id="back">Menu</button>
+      <div id="hint"></div>
+      <div id="pad"><i></i></div>
+      <div id="actions">
+        <button data-key="dash">Dash</button
+        ><button data-key="jump">Jump</button
+        ><button data-key="fire">Shoot</button>
+      </div>
+      <div id="banner"></div>
+      <button id="again" hidden>Rematch</button>
+    </div>
+    <script type="module" src="/client.js"></script>
+  </body>
+</html>

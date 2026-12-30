@@ -1,0 +1,304 @@
+import { modes } from "./modes.js";
+import { render, aimAt } from "./view.js";
+const $ = (id) => document.getElementById(id);
+let latency = 0,
+  snapshotTime = 0;
+let ws,
+  seat = 0,
+  room,
+  state,
+  game,
+  tab = 0,
+  prev = "",
+  input = {},
+  keys = {},
+  joy = [0, 0],
+  pointer = null,
+  aim = null;
+const send = (data) => {
+  if (ws?.readyState === 1 && ws.bufferedAmount < 5000)
+    ws.send(JSON.stringify(data));
+};
+function connect(init) {
+  ws = new WebSocket("ws://" + location.host);
+  ws.onopen = () => send(init);
+  ws.onclose = () => {
+    reset();
+    if (room) {
+      $("banner").textContent = "Reconnecting…";
+      setTimeout(() => connect({ cmd: "join", ...room }), 800);
+    } else $("error").textContent ||= "Check the host connection";
+  };
+  ws.onmessage = (e) => {
+    const a = JSON.parse(e.data);
+    if (a.pong != null) {
+      latency = Math.min(80, (performance.now() - a.pong) / 2);
+      return;
+    }
+    if (a.error) {
+      room = null;
+      sessionStorage.removeItem("duo");
+      $("error").textContent = a.error;
+      ws.close();
+      $("home").hidden = false;
+      $("play").hidden = $("lobby").hidden = true;
+      return;
+    }
+    if (a.token) {
+      seat = a.seat;
+      room = { key: a.key, token: a.token };
+      sessionStorage.duo = JSON.stringify(room);
+      $("code").textContent = "Room " + a.key;
+      prev = "";
+      return;
+    }
+    if (a.game?.m !== game?.m || a.game?.turn !== game?.turn) reset();
+    state = a;
+    game = a.game;
+    snapshotTime = performance.now();
+    $("home").hidden = true;
+    $("lobby").hidden = !!game;
+    $("play").hidden = !game;
+    const tag = [a.mode, a.min, a.ready, !!game, seat].join();
+    if (tag !== prev) {
+      prev = tag;
+      tab = +(a.mode >= 7);
+      menu();
+    }
+    if (game) hud();
+  };
+}
+const saved = sessionStorage.duo;
+if (saved) {
+  room = JSON.parse(saved);
+  connect({ cmd: "join", ...room });
+}
+$("host").onclick = () => connect({ cmd: "host" });
+$("solo").onclick = () => connect({ cmd: "solo" });
+$("join").onsubmit = (e) => {
+  e.preventDefault();
+  connect({ cmd: "join", key: e.target.elements[0].value });
+};
+function leave() {
+  sessionStorage.removeItem("duo");
+  room = null;
+  location.reload();
+}
+document.querySelector(".exit").onclick = leave;
+$("back").onclick = () => (seat ? leave() : send({ cmd: "menu" }));
+$("start").onclick = $("again").onclick = () => send({ cmd: "start" });
+$("minutes").onchange = () => pick(state.mode);
+function pick(mode) {
+  send({ cmd: "pick", mode, min: +$("minutes").value });
+}
+for (let [i, id] of ["soccer", "battle"].entries())
+  $(id).onclick = () => {
+    tab = i;
+    menu();
+  };
+function menu() {
+  const { mode, min, ready, solo } = state;
+  $("status").textContent = solo
+    ? "Practice"
+    : ready
+      ? "2 connected"
+      : "Waiting for rival";
+  $("soccer").className = tab ? "" : "selected";
+  $("battle").className = tab ? "selected" : "";
+  $("minutes").value = min;
+  $("minutes").hidden = ![0, 2, 3, 6].includes(mode);
+  $("minutes").disabled = !!seat;
+  $("start").disabled = !ready || !!seat;
+  $("start").textContent = seat ? "Host starts" : "Play";
+  $("rules").textContent = modes[mode].join(" • ");
+  $("cards").replaceChildren();
+  modes.forEach(([title], i) => {
+    if (i >= 7 !== !!tab) return;
+    let el = document.createElement("button");
+    el.innerHTML =
+      "<em>" +
+      [
+        "⚽",
+        "🥅",
+        "🤸",
+        "⚡",
+        "🎯",
+        "🏆",
+        "👟",
+        "🔫",
+        "🌀",
+        "👑",
+        "🚩",
+        "☄️",
+        "🥊",
+      ][i] +
+      "</em>" +
+      title;
+    el.style.setProperty(
+      "--t",
+      [
+        "#117d93",
+        "#d65339",
+        "#6a38c7",
+        "#b5317a",
+        "#1859ae",
+        "#ad5e10",
+        "#14805c",
+      ][i % 7],
+    );
+    if (mode === i) el.className = "selected";
+    el.onclick = () => pick(i);
+    el.disabled = !!seat;
+    $("cards").append(el);
+  });
+}
+function hud() {
+  const s = game,
+    m = s.m,
+    pen = m === 1 || m === 4,
+    stick = m === 2;
+  const time = Math.ceil(s.left);
+  const mid = pen
+    ? "Kick " + (s.turn + 1)
+    : m >= 7
+      ? m === 9
+        ? "Hold 20s"
+        : m === 10
+          ? "First to 3"
+          : "First to 5"
+      : s.extra || m === 5
+        ? "Golden goal"
+        : Math.floor(time / 60) + ":" + String(time % 60).padStart(2, "0");
+  $("score").textContent =
+    "Coral  " +
+    Math.floor(s.score[0]) +
+    "    /   " +
+    mid +
+    "   /    " +
+    Math.floor(s.score[1]) +
+    "  Teal";
+  $("banner").textContent = !state.ready
+    ? "Reconnecting…"
+    : s.winner >= 0
+      ? s.winner === seat
+        ? "You win!"
+        : "Rival wins!"
+      : s.hold > 0
+        ? s.notice
+        : "";
+  $("again").hidden = s.winner < 0 || !!seat;
+  $("back").textContent = seat ? "Leave" : "Menu";
+  let [dash, jump, fire] = $("actions").children;
+  dash.hidden = stick || m === 4;
+  dash.textContent = pen ? "Dive" : "Dash";
+  jump.hidden = pen || m >= 7;
+  jump.textContent = stick ? "Jump" : m === 6 ? "Pass" : "Tackle";
+  fire.hidden = m === 11;
+  fire.textContent = stick ? "Kick" : m >= 7 ? "Fire" : "Shoot";
+  $("hint").textContent =
+    (seat ? "Teal" : "Coral") +
+    "   •   " +
+    (stick
+      ? "A D move   /   W jump   /   Space kick"
+      : pen
+        ? s.turn % 2 === seat
+          ? "Aim with mouse   /   Hold Space and release"
+          : m === 4
+            ? "Watch your rival"
+            : "A D move   /   Shift dive"
+        : m >= 7
+          ? "WASD move   /   Mouse fire   /   Shift dash"
+          : "WASD move   /   Hold Space to shoot   /   Shift dash   /   E tackle" +
+            (m === 6 ? "   /   F pass" : ""));
+}
+function reset() {
+  keys = {};
+  input = {};
+  joy = [0, 0];
+  pointer = null;
+  aim = null;
+  $("pad").firstChild.style.transform = "";
+}
+function transmit() {
+  if (!game) return;
+  const held = (k) => !!keys[k];
+  let x = joy[0] + held("KeyD") - held("KeyA"),
+    y = joy[1] + held("KeyS") - held("KeyW");
+  const data = {
+    cmd: "input",
+    x,
+    y,
+    fire: held("Space") || !!input.fire,
+    jump: held("KeyW") || !!input.jump,
+    dash: held("ShiftLeft") || !!input.dash,
+    tackle: held("KeyE") || !!input.jump,
+    pass: held("KeyF") || (!!input.jump && game.m === 6),
+  };
+  if (aim) [data.ax, data.ay] = aim;
+  send(data);
+}
+setInterval(transmit, 33);
+setInterval(() => {
+  if (room) send({ cmd: "ping", sent: performance.now() });
+}, 1500);
+onkeydown = (e) => {
+  if (game && !e.repeat) {
+    if (e.code === "Space") e.preventDefault();
+    keys[e.code] = true;
+    transmit();
+  }
+};
+onkeyup = (e) => {
+  keys[e.code] = false;
+  transmit();
+};
+window.onblur = () => {
+  reset();
+  transmit();
+};
+function move(e) {
+  if (pointer === e.pointerId) {
+    let r = $("pad").getBoundingClientRect(),
+      x = e.clientX - r.x - r.width / 2,
+      y = e.clientY - r.y - r.height / 2;
+    let d = Math.max(r.width * 0.35, Math.hypot(x, y));
+    joy = [x / d, y / d];
+    $("pad").firstChild.style.transform =
+      "translate(" + joy[0] * 75 + "%," + joy[1] * 75 + "%)";
+  } else if (game && e.target.tagName === "CANVAS" && game.m !== 2)
+    aim = aimAt(e);
+}
+$("play").onpointermove = move;
+$("play").onpointerdown = (e) => {
+  let k = e.target.dataset.key;
+  if (e.target.closest("#pad")) pointer = e.pointerId;
+  else if (k) input[k] = true;
+  else if (e.target.tagName === "CANVAS" && e.pointerType === "mouse")
+    input.fire = true;
+  else if (e.target.tagName !== "CANVAS") return;
+  e.target.setPointerCapture(e.pointerId);
+  move(e);
+  transmit();
+};
+$("play").onpointerup = $("play").onpointercancel = (e) => {
+  if (pointer === e.pointerId) {
+    pointer = null;
+    joy = [0, 0];
+    $("pad").firstChild.style.transform = "";
+  } else if (e.target.dataset.key) input[e.target.dataset.key] = false;
+  else if (e.target.tagName === "CANVAS") input.fire = false;
+  transmit();
+};
+function frame(t) {
+  if (game)
+    render(
+      game,
+      t,
+      seat,
+      state.ready
+        ? Math.min(0.065, Math.max(0, t - snapshotTime + latency) / 1000)
+        : 0,
+    );
+  requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);

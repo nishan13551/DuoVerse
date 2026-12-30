@@ -1,0 +1,15 @@
+export const modes = [
+  ["Classic 1v1", "Dribble, dash and charge a shot."],
+  ["Penalty Shootout", "Five kicks each. Aim and shoot or dive to save."],
+  ["Stick Kick", "Jump to head the ball. Kick in the air to flip."],
+  ["Power Football", "Collect gold stars for speed and a super shot."],
+  ["Crossbar Challenge", "Shoot at the moving target. Five turns each."],
+  ["Golden Goal", "First goal wins the match."],
+  ["Team Football", "Two teammates per side. Pass to switch players."],
+  ["Foam Rush", "Three tags per knockout. First to five."],
+  ["Ricochet", "Bounce darts off walls. One hit scores."],
+  ["Crown Clash", "Control the center ring for 20 seconds."],
+  ["Flag Run", "Grab their flag and bring it home three times."],
+  ["Meteor Dodge", "Survive falling meteors. Dash to evade."],
+  ["Sumo Surge", "Blast your rival outside the shrinking circle."],
+];
