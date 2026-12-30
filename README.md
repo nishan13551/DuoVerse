@@ -24,7 +24,8 @@ npm start
 
 ### Android 8 or newer
 
-Transfer the signed APK to Android and open it to install. Use a current Android System WebView. The landscape app includes offline **Practice**. For multiplayer run Play.cmd on one PC and connect both phones to the same trusted Wi-Fi. Tap **Host a room** on one phone and **Quick join** on the other. If the PC is already hosting a room, just use **Quick join**. Android discovers the PC using UDP broadcast on port 8790. If the network blocks discovery, tap **Enter PC IP** and type the private IPv4 address printed by the PC without the port, then try again. Multiplayer loads the PC version inside WebView. Android Back returns from the server to the offline home. The app does not run a server.
+Transfer the signed APK to Android and open it to install. Use a current Android System WebView. The landscape app includes offline **Practice**. To play phone to phone, connect both Android phones to the same Wi-Fi. Tap **Host a room** on one phone and **Quick join** on the other. Leave DuoVerse open on the host phone during play. If Wi-Fi discovery is blocked, the host can share the invite link or the guest can choose **Enter host IP**. Android and browser players can still join a PC-hosted room. Android Back returns to the app home.
+
 
 To build a development APK on Windows install JDK 17 and Android SDK platform 35 with Build Tools 35.0.0. Set JAVA_HOME and ANDROID_HOME. After npm ci, use your own debug keystore in PowerShell. Skip key generation if you already have one. Use the same password for the development key and store. Keep keys outside the repository.
 

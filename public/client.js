@@ -33,6 +33,10 @@ async function connect(init) {
   if (ws && ws.readyState < 2) return;
   const solo = app && init.cmd === "solo";
   let host = location.host;
+  if (app && init.cmd === "host") {
+    location.assign("/start-host");
+    return;
+  }
   if (app && !solo) {
     let ip = $("ip").value.trim();
     if ($("ip").hidden) {
@@ -51,13 +55,13 @@ async function connect(init) {
         if (ws?.readyState === 1 || !$("ip").hidden) return;
         if (!hosts.length) {
           $("error").textContent =
-            "No PC found. Start Play.cmd on the same Wi-Fi or enter its IP.";
+            "No host found. Ask your friend to host on the same Wi-Fi, or enter their IP.";
           return;
         }
         if (hosts.length > 1) {
           $("servers").replaceChildren(...hosts.map((h) => new Option(h, h)));
           $("servers").hidden = false;
-          $("error").textContent = "Choose your PC and tap again.";
+          $("error").textContent = "Choose the host and tap again.";
           return;
         }
         ip = hosts[0];
@@ -68,8 +72,7 @@ async function connect(init) {
       ip.split(".").length !== 4 ||
       ip.split(".").some((n) => !/^(0|[1-9]\d{0,2})$/.test(n) || +n > 255)
     ) {
-      $("error").textContent =
-        "Enter the host PC’s local IP, or choose Practice";
+      $("error").textContent = "Enter the host’s local IP, or choose Practice";
       return;
     }
     host = ip + ":8790";
@@ -108,6 +111,8 @@ async function connect(init) {
       seat = a.seat;
       room = { key: a.key, token: a.token };
       if (!(ws instanceof Practice)) sessionStorage.duo = JSON.stringify(room);
+      if (location.hash === "#phonehost")
+        history.replaceState(null, "", location.pathname);
       if (!seat && init.cmd !== "solo" && a.lan) {
         const base = app
           ? "http://" + host
@@ -119,6 +124,9 @@ async function connect(init) {
         field.onclick = () => {
           field.select();
           document.execCommand("copy");
+        };
+        $("invite").querySelector("img").onerror = (e) => {
+          e.target.hidden = true;
         };
         $("invite").querySelector("img").src =
           (app ? base : "") + "/invite/" + a.key + ".svg";
@@ -143,21 +151,29 @@ async function connect(init) {
     if (game) hud();
   };
 }
-const saved = sessionStorage.duo;
+const saved = location.hash === "#phonehost" ? null : sessionStorage.duo;
 $("manual").hidden = !app;
 $("manual").onclick = () => {
   $("servers").hidden = true;
   $("ip").hidden = !$("ip").hidden;
-  $("manual").textContent = $("ip").hidden ? "Enter PC IP" : "Auto find";
+  $("manual").textContent = $("ip").hidden ? "Enter host IP" : "Auto find";
   $("error").textContent = "";
 };
 if (app) $("ip").value = localStorage.hostIP || "";
 $("quick").onclick = () => connect({ cmd: "quick" });
+if (location.hash === "#phonehost" && location.hostname === "127.0.0.1")
+  sessionStorage.phoneHost = "1";
 const invited = location.hash.match(/^#join=(\d{4})$/)?.[1];
 if (invited && JSON.parse(saved || "null")?.key !== invited)
   connect({ cmd: "join", key: invited });
-else if (!app && !saved && ["#host", "#quick"].includes(location.hash))
-  connect({ cmd: location.hash.slice(1) });
+else if (
+  !app &&
+  !saved &&
+  ["#host", "#phonehost", "#quick"].includes(location.hash)
+)
+  connect({
+    cmd: location.hash === "#phonehost" ? "host" : location.hash.slice(1),
+  });
 else if (saved) {
   room = JSON.parse(saved);
   connect({ cmd: "join", ...room });
@@ -170,6 +186,11 @@ $("join").onsubmit = (e) => {
 };
 function leave() {
   sessionStorage.removeItem("duo");
+  if (sessionStorage.phoneHost) {
+    sessionStorage.removeItem("phoneHost");
+    location.assign("http://127.0.0.1:8791/");
+    return;
+  }
   room = null;
   history.replaceState(null, "", location.pathname);
   location.reload();
