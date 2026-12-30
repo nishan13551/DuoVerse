@@ -67,4 +67,13 @@ test("two peers, held input, freeze and resume, same result, rematch, mode switc
   a.cmd("pick", { mode: 7, min: 3 });
   a.cmd("start");
   await until(() => b.state.game?.m === 7);
+  a.cmd("menu");
+  a.cmd("pick", { mode: 2, min: 2 });
+  a.cmd("start");
+  await until(() => b.state.game?.m === 2 && b.state.game.hold <= 0);
+  b.cmd("input", { x: -1, fire: true, jump: true });
+  await until(() => a.state.game.p[1].y < 430 && a.state.game.p[1].spin > 0);
+  await until(() => b.state.game.p[1].y < 430 && b.state.game.p[1].spin > 0);
+  assert.equal(a.state.game.m, 2);
+  assert.equal(b.state.game.m, 2);
 });

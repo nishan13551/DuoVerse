@@ -21,6 +21,8 @@ for (let name of [
   "index.html",
   "client.js",
   "view.js",
+  "beach.png",
+  "pitch.js",
   "style.css",
   "modes.js",
   "three.module.min.js",

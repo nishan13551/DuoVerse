@@ -24,7 +24,7 @@ npm start
 | --- | --- |
 | Classic 1v1 | Dribble into space, tackle and charge shots. |
 | Penalty Shootout | Alternate keeper and striker for five turns each, then sudden-death pairs. |
-| Stick Kick | Side-view jumping, head rebounds and spinning airborne kicks. |
+| Stick Kick | Jump for headers and spinning volleys. Shots from your own half loft higher. |
 | Power Football | Collect the gold pickup to boost speed and shot strength. |
 | Crossbar Challenge | Aim at a moving target on the goal. Five turns each, then sudden-death pairs. |
 | Golden Goal | First goal wins. |
@@ -44,7 +44,7 @@ Classic, Stick Kick, Power and Team offer 2, 3 and 5 minute matches with golden-
 ## Controls
 
 - **PC** — WASD moves, mouse aims, Space or left mouse shoots. Release a charged kick to shoot. Shift dashes or dives, E tackles and F passes.
-- **Stick Kick** — A and D move, W jumps, Space kicks.
+- **Stick Kick** — A and D move, W jumps, Space kicks. Jump and kick together for a bicycle kick. Tap W just before landing to queue the next jump. On touch, use the joystick with Jump and Kick.
 - **Touch** — Landscape recommended. Use the left stick and right-side buttons. Tap the field to set an aim point. Drag along the pitch to adjust it. In penalties the keeper uses horizontal movement and Dive.
 - **Colors** — The host plays coral and the guest plays teal. A gold circle marks your active player in overhead modes.
 
@@ -57,6 +57,7 @@ If the second PC cannot connect, check that it is using the host's Wi-Fi or Ethe
 ## Development
 
 - `server.js` serves an explicit list of files, pairs WebSocket clients, tracks reconnect seats, simulates at 60 steps per second and broadcasts snapshots at about 30 Hz.
+- `stick.js` handles Stick Kick movement, ball contacts and crossbars. `public/pitch.js` draws the tropical pitch and articulated players.
 - `match.js` contains movement, physics, opponents and game rules. The server decides points. Rendering smooths snapshots and predicts short ball and projectile movement.
 - `public/` contains the browser interface, controls and Three.js scenes.
 - `classic/` contains the separate original Godot 4.4.1 project for Bros and Panic Button. Import `classic/project.godot` and press F5. It uses a different protocol and cannot enter Arena rooms. Existing native installations do not receive the new modes automatically.

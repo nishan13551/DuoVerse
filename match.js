@@ -1,3 +1,4 @@
+import { stickStep } from "./stick.js";
 const { hypot, abs, sin, min, max } = Math,
   dt = 1 / 60;
 const clamp = (n, l, h) => max(l, min(h, n));
@@ -128,6 +129,32 @@ function bot(s, i) {
   let p = s.p[s.control[i]],
     q = s.p[s.control[1 - i]],
     goal = 500 + side(i) * 500;
+  if (s.m === 2) {
+    // Anticipate the landing point. One player presses, the other hangs back.
+    const dx = s.b.x - p.x,
+      d = abs(dx),
+      forward = side(i);
+    const target = clamp(
+      s.b.x + s.b.vx * 0.095 - forward * (35 + 12 * sin(s.t * 2.5 + i)),
+      32,
+      968,
+    );
+    const attack = dx * forward > 0 && d < 71 + 6 * sin(s.t * 2 + i);
+    return {
+      x: attack
+        ? forward
+        : abs(target - p.x) < 13
+          ? 0
+          : Math.sign(target - p.x),
+      y: 0,
+      jump: d < 125 && s.b.y < 386 + 20 * sin(s.t + i) && s.b.vy > 0,
+      fire:
+        attack &&
+        s.b.y > p.y - 78 &&
+        s.b.y < p.y + 45 &&
+        (s.t + i * 0.2) % 0.83 < 0.68,
+    };
+  }
   let t = s.m >= 7 ? q : s.b;
   if (s.m === 9)
     t = point(500 + 140 * sin(s.t * 1.2 + i * 2), 280 + 50 * sin(s.t * 3));
@@ -175,8 +202,12 @@ export function tick(s, inputs) {
       s.left = 0;
     }
   }
-  const stick = s.m === 2,
-    battle = s.m >= 7,
+  if (s.m === 2) {
+    const scorer = stickStep(s, a);
+    if (scorer >= 0) award(s, scorer);
+    return;
+  }
+  const battle = s.m >= 7,
     b = s.b;
   s.loose = max(0, s.loose - dt);
   for (const [j, p] of s.p.entries()) {
@@ -193,8 +224,8 @@ export function tick(s, inputs) {
       u = { x, y, fire: s.t % 1 < 0.5 };
     }
     for (let k of ["cd", "dash", "power", "spin"]) p[k] = max(0, p[k] - dt);
-    let [x, y] = unit(u.x, stick ? 0 : u.y);
-    if (stick && x) p.face = x;
+    let [x, y] = unit(u.x, u.y);
+
     const aim = unit(
       (u.ax ?? p.x + (x || (!y ? side(i) : 0))) - p.x,
       (u.ay ?? p.y + y) - p.y,
@@ -204,21 +235,12 @@ export function tick(s, inputs) {
     if (u.dash && !p.dash) {
       p.dash = 1.3;
       p.vx += 470 * (x || (!y ? side(i) : 0));
-      if (!stick) p.vy += 470 * y;
+      p.vy += 470 * y;
     }
     let speed = (p.power ? 335 : 229) * (j !== s.control[i] ? 0.78 : 1);
     p.x = clamp(p.x + (speed * x + p.vx) * dt, 22, 978);
     p.vx *= 0.9;
-    if (stick) {
-      if (u.jump && p.y >= 464) p.vy = -550;
-      p.vy += 1210 * dt;
-      p.y = min(464, p.y + p.vy * dt);
-      if (p.y === 464) p.vy = 0;
-      if (u.fire && !p.cd) {
-        p.spin = 0.32;
-        p.cd = 0.38;
-      }
-    } else {
+    {
       p.y = clamp(p.y + (speed * y + p.vy) * dt, 24, 536);
       p.vy *= 0.9;
     }
@@ -235,7 +257,7 @@ export function tick(s, inputs) {
       }
       continue;
     }
-    if (stick) continue;
+
     if (s.m === 3 && dist(s.star, p) < 40) {
       p.power = 4;
       s.star.y = 560 - s.star.y;
@@ -269,31 +291,17 @@ export function tick(s, inputs) {
     if (!u.fire) p.charge = 0;
   }
   if (battle) return arena(s);
-  if (stick) {
-    b.vy += 940 * dt;
-    for (const p of s.p) {
-      if (p.spin > 0.08 && dist(p, b) < 100) {
-        b.vx = p.face * 630;
-        b.vy = -445;
-        p.spin = 0.06;
-      } else if (dist(p, b) < 46 && s.loose <= 0) {
-        b.vx = (Math.sign(b.x - p.x) || p.face) * 300;
-        b.vy = -410;
-        s.loose = 0.16;
-      }
-    }
-  }
   b.x += b.vx * dt;
   b.y += b.vy * dt;
-  b.vx *= stick ? 0.998 : 0.993;
-  if (!stick) b.vy *= 0.993;
-  const floor = stick ? 492 : 547;
+  b.vx *= 0.993;
+  b.vy *= 0.993;
+  const floor = 547;
   if (b.y > floor || b.y < 13) {
     b.y = clamp(b.y, 13, floor);
     b.vy *= -0.77;
   }
   if (b.x <= 10 || b.x >= 990) {
-    if (stick ? b.y > 345 : abs(b.y - 280) < 99) return award(s, +(b.x < 500));
+    if (abs(b.y - 280) < 99) return award(s, +(b.x < 500));
     b.x = clamp(b.x, 11, 989);
     b.vx *= -0.84;
     s.owner = -1;
