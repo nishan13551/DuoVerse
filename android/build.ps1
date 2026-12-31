@@ -25,7 +25,7 @@ try {
   (Resolve-Path $path).Path
  }
  Invoke-BuildStep node bundle.js "$out/assets"
- Invoke-BuildStep node node_modules/esbuild/bin/esbuild android/engine.js --bundle --minify --target=es2020 --outfile="$out/assets/engine.js"
+ Invoke-BuildStep node node_modules/esbuild/bin/esbuild android/engine.js --inject:android/compat.js --bundle --minify --target=es2020 --outfile="$out/assets/engine.js"
  Get-Content android/NanoHTTPD-LICENSE.txt | Add-Content "$out/assets/licenses.txt"
  Invoke-BuildStep "$bt\aapt.exe" package -f -M android/AndroidManifest.xml -S android/res -A "$out/assets" -I $Jar -F "$out/base.apk"
  Invoke-BuildStep "$env:JAVA_HOME\bin\javac.exe" -encoding UTF-8 --release 8 -classpath ((@($Jar)+$jars) -join [IO.Path]::PathSeparator) -d "$out/classes" (Get-ChildItem android/src/*.java).FullName

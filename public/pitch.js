@@ -45,7 +45,15 @@ function polygon(pts, col, w = 0) {
 }
 function rect(x, y, w, h, r, col, l = 0) {
   c.beginPath();
-  c.roundRect(x, y, w, h, r);
+  if (c.roundRect) c.roundRect(x, y, w, h, r);
+  else {
+    c.moveTo(x + r, y);
+    c.arcTo(x + w, y, x + w, y + h, r);
+    c.arcTo(x + w, y + h, x, y + h, r);
+    c.arcTo(x, y + h, x, y, r);
+    c.arcTo(x, y, x + w, y, r);
+    c.closePath();
+  }
   paint(col, l);
 }
 function text(value, x, y, size, col, edge = 0) {
@@ -255,7 +263,10 @@ function football(x, y, angle) {
   c.restore();
 }
 export function drawPitch(s, t, seat, lead) {
-  const width = Math.round(pitch.clientWidth * min(devicePixelRatio, 2));
+  const width = Math.round(
+    pitch.clientWidth *
+      min(devicePixelRatio, navigator.maxTouchPoints ? 1.25 : 2),
+  );
   if (!width) return;
   if (width !== pitch.width || pitch.height !== Math.round(width / 1.73)) {
     pitch.width = width;

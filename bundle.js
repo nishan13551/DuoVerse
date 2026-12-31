@@ -27,6 +27,7 @@ export function assets() {
   );
   const result = buildSync({
     entryPoints: ["public/client.js"],
+    inject: ["android/compat.js"],
     bundle: true,
     write: false,
     minify: true,

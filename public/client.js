@@ -1,12 +1,15 @@
 import { writer } from "../input.js";
 import { Practice } from "./offline.js";
+document.documentElement.classList.toggle(
+  "touch",
+  navigator.maxTouchPoints > 0,
+);
 let pack, origin, shoot;
 const app = location.origin === "http://127.0.0.1:8791";
 import { modes } from "./modes.js";
 import { render, aimAt } from "./view.js";
 const $ = (id) => document.getElementById(id);
-let latency = 0,
-  snapshotTime = 0;
+
 let ws,
   seat = 0,
   room,
@@ -59,7 +62,8 @@ async function connect(init) {
           return;
         }
         if (hosts.length > 1) {
-          $("servers").replaceChildren(...hosts.map((h) => new Option(h, h)));
+          $("servers").options.length = 0;
+          $("servers").append(...hosts.map((h) => new Option(h, h)));
           $("servers").hidden = false;
           $("error").textContent = "Choose the host and tap again.";
           return;
@@ -95,7 +99,6 @@ async function connect(init) {
   ws.onmessage = (e) => {
     const a = JSON.parse(e.data);
     if (a.pong != null) {
-      latency = Math.min(80, (performance.now() - a.pong) / 2);
       return;
     }
     if (a.error) {
@@ -137,22 +140,14 @@ async function connect(init) {
     }
     if (a.game?.m !== game?.m || a.game?.turn !== game?.turn) reset();
     state = a;
-    previous =
-      game &&
-      a.game &&
-      game.m === a.game.m &&
-      game.t < a.game.t &&
-      a.game.t - game.t < 0.12 &&
-      !game.hold
-        ? game
-        : null;
+    receiveFrame(a.game);
     game = a.game;
-    snapshotTime = performance.now();
-    $("home").hidden = true;
-    $("lobby").hidden = !!game;
-    $("play").hidden = !game;
+
     const tag = [a.mode, a.min, a.ready, !!game, seat].join();
     if (tag !== prev) {
+      $("home").hidden = true;
+      $("lobby").hidden = !!game;
+      $("play").hidden = !game;
       prev = tag;
       tab = +(a.mode >= 7);
       menu();
@@ -250,7 +245,7 @@ function menu() {
   $("start").disabled = !ready || !!seat;
   $("start").textContent = seat ? "Host starts" : "Play";
   $("rules").textContent = modes[mode].join(" • ");
-  $("cards").replaceChildren();
+  $("cards").textContent = "";
   modes.forEach(([title], i) => {
     if (i >= 7 !== !!tab) return;
     let el = document.createElement("button");
@@ -471,21 +466,47 @@ $("play").onpointerup = $("play").onpointercancel = (e) => {
 function place() {
   const pad = $("pad"),
     r = pad.offsetWidth / 2;
+  origin.x = Math.max(r + 10, Math.min(innerWidth * 0.46 - r, origin.x));
+  origin.y = Math.max(r + 10, Math.min(innerHeight - r - 10, origin.y));
   Object.assign(pad.style, {
     left: origin.x - r + "px",
     top: origin.y - r + "px",
     bottom: "auto",
   });
 }
-let previous,
-  lastHud = "";
-function betweenFrames(t) {
-  if (!previous || !state.ready) return game;
-  const mix = Math.min(
-    1,
-    Math.max(0, (t - snapshotTime) / ((game.t - previous.t) * 1000)),
-  );
-  if (mix >= 1) return game;
+let lastHud = "";
+const snapshots = [];
+let offset = 0;
+function receiveFrame(next) {
+  const now = performance.now() / 1000;
+  if (
+    !next ||
+    !game ||
+    next.m !== game.m ||
+    next.turn !== game.turn ||
+    !state.ready ||
+    next.hold > 0 ||
+    next.winner >= 0 ||
+    next.t < game.t ||
+    next.t - game.t > 0.15
+  ) {
+    snapshots.length = 0;
+    return;
+  }
+  const observed = now - next.t;
+  // Follow the simulation clock without snapping to individual packet arrivals.
+  if (!snapshots.length || Math.abs(observed - offset) > 0.12) {
+    snapshots.length = 0;
+    offset = observed;
+  } else {
+    offset += Math.max(-0.002, Math.min(0.002, (observed - offset) * 0.08));
+  }
+  if (snapshots[snapshots.length - 1]?.t !== next.t) snapshots.push(next);
+  if (snapshots.length > 8) snapshots.shift();
+}
+function betweenFrames(previous, currentFrame, time) {
+  if (!previous || time >= currentFrame.t) return currentFrame;
+  const mix = Math.max(0, (time - previous.t) / (currentFrame.t - previous.t));
   function blend(current, old) {
     if (!old || Math.hypot(current.x - old.x, current.y - old.y) > 115)
       return current;
@@ -497,27 +518,24 @@ function betweenFrames(t) {
     return out;
   }
   return {
-    ...game,
-    p: game.p.map((p, i) => blend(p, previous.p[i])),
-    b: blend(game.b, previous.b),
+    ...currentFrame,
+    t: time,
+    p: currentFrame.p.map((p, i) => blend(p, previous.p[i])),
+    b: blend(currentFrame.b, previous.b),
   };
 }
 function frame(t) {
-  if (game)
-    render(
-      betweenFrames(t),
-      t,
-      seat,
-      state.ready
-        ? Math.min(
-            0.065,
-            Math.max(
-              0,
-              t - snapshotTime - (previous ? (game.t - previous.t) * 1000 : 0),
-            ) / 1000,
-          )
-        : 0,
-    );
+  if (game) {
+    const time = t / 1000 - offset - 0.038;
+    while (snapshots.length > 1 && snapshots[1].t <= time) snapshots.shift();
+    const current =
+      snapshots.length > 1
+        ? betweenFrames(snapshots[0], snapshots[1], time)
+        : game;
+    const lead =
+      snapshots.length === 1 ? Math.min(0.045, Math.max(0, time - game.t)) : 0;
+    render(current, t, seat, lead);
+  }
   requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);

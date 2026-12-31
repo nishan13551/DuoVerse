@@ -27,7 +27,7 @@ function support(s, index) {
   const slot =
     s.p.findIndex((_, j) => j % 2 === team && j !== s.control[team]) === index;
   const targetX = clamp(s.b.x + dir * (slot ? -195 : 175), 90, 910);
-  const targetY = (slot ? 140 : 420) + (s.b.y - 280) * 0.22;
+  const targetY = (slot ? 140 : 410) + dir * 46 + (s.b.y - 280) * 0.22;
   return { x: (targetX - p.x) / 75, y: (targetY - p.y) / 75 };
 }
 function passTo(s, index, u) {

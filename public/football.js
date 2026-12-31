@@ -43,8 +43,9 @@ function player(p, index, t, lead, active) {
     team = side ? "#00eddc" : "#ff414c",
     black = "#151328";
   const facing = cos(p.heading ?? (side ? PI : 0)) < 0 ? -1 : 1;
-  const stride = (p.stride || 0) + (lead * Math.hypot(p.vx, p.vy)) / 22;
-  const pace = min(1, Math.hypot(p.vx, p.vy) / 220);
+  const stride = (p.stride ?? t * 0.011) + (lead * Math.hypot(p.vx, p.vy)) / 22;
+  const pace =
+    p.walking && p.stride == null ? 1 : min(1, Math.hypot(p.vx, p.vy) / 220);
   const step = sin(stride) * pace,
     kick = sin((PI * max(0, (p.swing || 0) - lead)) / 0.26);
   const bob = abs(step) * 6 + sin(t * 0.005 + index) * 1.4;
@@ -102,14 +103,20 @@ function player(p, index, t, lead, active) {
   c.restore();
 }
 export function football(s, t, seat, lead) {
-  const w = Math.round(pitch.clientWidth * min(devicePixelRatio, 1.65));
-  if (pitch.width !== w) {
+  const w = Math.round(
+    pitch.clientWidth *
+      min(devicePixelRatio, navigator.maxTouchPoints ? 1.1 : 1.65),
+  );
+  if (pitch.width !== w || pitch.height !== Math.round((w * 941) / 1672)) {
     pitch.width = w;
     pitch.height = Math.round((w * 941) / 1672);
   }
   c.setTransform(w / 1672, 0, 0, w / 1672, 0, 0);
   c.clearRect(0, 0, 1672, 943);
   c.lineCap = "round";
+  if (s.m === 3) {
+    oval(...map(s.star.x, s.star.y), 20, 20, "#ffdb26", 4);
+  }
   const actors = [...s.p, s.b].map((p, i) => ({
     p,
     i,
@@ -157,8 +164,10 @@ export function football(s, t, seat, lead) {
     c.translate(x, y);
     const z = 0.74 + p.y * 0.00075;
     c.scale(z, z);
-    if (i < s.p.length) player(p, i, t, lead, i === s.control[seat]);
-    else {
+    if (i < s.p.length) {
+      if (p.power) oval(0, -65, 51, 83, "#ffda4388");
+      player(p, i, t, lead, i === s.control[seat]);
+    } else {
       c.translate(0, -21);
       oval(0, 0, 23, 23, shade(-16, 39, white, "#9da3c1"), 4);
       c.rotate((p.x + p.y) / 21);
@@ -171,4 +180,103 @@ export function football(s, t, seat, lead) {
     }
     c.restore();
   }
+}
+
+// Older WebViews can lack WebGL 2. Keep the same play coordinates and hitboxes.
+export function flatArena(s, t, seat) {
+  const w = Math.round(pitch.clientWidth * min(1.25, devicePixelRatio));
+  if (pitch.width !== w || pitch.height !== Math.round(w / 1.73)) {
+    pitch.width = w;
+    pitch.height = Math.round(w / 1.73);
+  }
+  c.setTransform(w / 1100, 0, 0, pitch.height / 640, 0, 0);
+  const pen = s.m === 1 || s.m === 4;
+  const colors = ["#ff554c", "#00eadb"];
+  c.fillStyle = pen ? "#164937" : "#281a52";
+  c.fillRect(0, 0, 1100, 640);
+  c.save();
+  c.translate(50, 40);
+  c.fillStyle = shade(
+    0,
+    560,
+    pen ? "#109660" : "#6243ad",
+    pen ? "#47cb65" : "#283265",
+  );
+  c.fillRect(0, 0, 1000, 560);
+  for (let x = 0; x < 1000; x += 125) {
+    c.fillStyle = "#ffffff0e";
+    c.fillRect(x, 0, 62, 560);
+  }
+  c.strokeStyle = "#ffffff99";
+  c.lineWidth = 4;
+  c.strokeRect(0, 0, 1000, 560);
+  c.lineCap = "round";
+  if (pen) {
+    for (let x = 305; x <= 695; x += 15) line(x, 10, x, 90, "#ffffff70", 2);
+    for (let y = 10; y <= 90; y += 10) line(305, y, 695, y, "#ffffff70", 2);
+    c.strokeStyle = white;
+    c.lineWidth = 9;
+    c.strokeRect(305, 10, 390, 80);
+    c.lineWidth = 3;
+    c.strokeRect(170, 0, 660, 252);
+    if (s.m === 4) oval(s.target, 90, 46, 22, "#ffba22", 4);
+    if (!s.flight) {
+      c.setLineDash([8, 12]);
+      line(500, 390, s.aim, 90, "#ffec5b", 6);
+      c.setLineDash([]);
+    }
+  } else {
+    line(500, 0, 500, 560, "#ffffff42", 3);
+    const ring = s.m === 12 ? s.radius : 109;
+    oval(500, 280, ring, ring, s.m === 9 ? "#fed52a44" : "#ffffff0c");
+    c.lineWidth = 5;
+    c.strokeStyle = [9, 12].includes(s.m) ? "#ffdf58" : "#ffffff66";
+    c.stroke();
+    if (s.m === 10)
+      colors.forEach((color, i) => {
+        c.fillStyle = color;
+        c.fillRect(i ? 915 : 0, 205, 85, 150);
+      });
+  }
+  for (const h of s.shots) {
+    if (h.i < 0) {
+      oval(h.x, h.y, 63, 63, "#ff403278", 3);
+      oval(h.x, h.y, 63 * h.life, 63 * h.life, "#ffca39");
+    } else oval(h.x, h.y, 11, 11, colors[h.i], 3);
+  }
+  s.p.forEach((p, i) => {
+    if (s.m === 4 && i !== s.turn % 2) return;
+    c.save();
+    c.translate(p.x, p.y);
+    oval(0, 0, 29, 14, "#14133288");
+    if (i === seat) {
+      c.strokeStyle = "#ffe460";
+      c.lineWidth = 4;
+      c.stroke();
+    }
+    if (!pen) {
+      line(0, 0, cos(p.aim) * 45, sin(p.aim) * 45, colors[i], 7);
+      for (let j = 0; j < p.hp; j++) oval(-13 + j * 13, 17, 5, 4, colors[i]);
+    }
+    c.scale(0.56, 0.56);
+    player(
+      { ...p, heading: p.aim, stride: t * 0.011, vx: p.walking ? 225 : 0 },
+      i,
+      t,
+      0,
+      false,
+    );
+    if (p.flag) {
+      c.fillStyle = colors[1 - i];
+      c.fillRect(28, -100, 44, 33);
+    }
+    c.restore();
+  });
+  if (pen) {
+    oval(s.b.x, s.b.y, 17, 17, white, 4);
+    oval(s.b.x, s.b.y, 7, 7, ink);
+    const charge = s.p[s.turn % 2].charge;
+    if (charge) line(450, 475, 450 + 100 * charge, 475, "#ffe341", 9);
+  }
+  c.restore();
 }

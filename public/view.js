@@ -1,4 +1,4 @@
-import { football, target } from "./football.js";
+import { football, target, flatArena } from "./football.js";
 import { drawPitch, pitch } from "./pitch.js";
 import * as T from "three";
 let renderer;
@@ -274,7 +274,14 @@ function avatar(i) {
   return { g, limbs, shadow, flag, hp };
 }
 export function aimAt(e) {
-  if (e.target === pitch) return target(e);
+  if (e.target === pitch) {
+    if (!flatMode) return target(e);
+    const r = pitch.getBoundingClientRect();
+    return [
+      ((e.clientX - r.x) / r.width) * 1100 - 50,
+      ((e.clientY - r.y) / r.height) * 640 - 40,
+    ];
+  }
   const b = canvas.getBoundingClientRect(),
     ray = new T.Raycaster();
   ray.setFromCamera(
@@ -290,19 +297,35 @@ export function aimAt(e) {
   );
   return p ? [p.x, p.z] : null;
 }
+let activeMode = -1,
+  flatMode = false,
+  unsupported = false;
 export function render(s, t, seat, lead) {
   const retro = s.m === 2;
-  canvas.hidden = retro || [0, 6].includes(s.m);
-  pitch.hidden = !canvas.hidden;
-  document
-    .getElementById("play")
-    .classList.toggle("classic", [0, 6].includes(s.m));
-  document.getElementById("play").classList.toggle("retro", retro);
-  if (retro) return drawPitch(s, t, seat, lead);
-
+  if (activeMode !== s.m) {
+    activeMode = s.m;
+    const needsGL = ![0, 2, 6].includes(s.m);
+    if (needsGL && !renderer && !unsupported) {
+      try {
+        const context = canvas.getContext("webgl2", { antialias: true });
+        if (context) renderer = new T.WebGLRenderer({ canvas, context });
+        else unsupported = true;
+      } catch {
+        unsupported = true;
+      }
+    }
+    const grass = [0, 6].includes(s.m) || (unsupported && [3, 5].includes(s.m));
+    flatMode = needsGL && unsupported && !grass;
+    canvas.hidden = retro || grass || flatMode;
+    pitch.hidden = !canvas.hidden;
+    const play = document.getElementById("play");
+    play.classList.toggle("classic", grass);
+    play.classList.toggle("retro", retro);
+  }
   if (s.hold > 0 || s.winner >= 0) lead = 0;
-  if ([0, 6].includes(s.m)) return football(s, t, seat, lead);
-  renderer ??= new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
+  if (retro) return drawPitch(s, t, seat, lead);
+  if (flatMode) return flatArena(s, t, seat);
+  if (canvas.hidden) return football(s, t, seat, lead);
   if (mode !== s.m) stadium(s.m);
   const width = Math.round(
     canvas.clientWidth * Math.min(devicePixelRatio, 1.6),
