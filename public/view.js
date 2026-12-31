@@ -292,14 +292,16 @@ export function aimAt(e) {
 }
 export function render(s, t, seat, lead) {
   const retro = s.m === 2;
-  canvas.hidden = retro || s.m === 0;
+  canvas.hidden = retro || [0, 6].includes(s.m);
   pitch.hidden = !canvas.hidden;
-  document.getElementById("play").classList.toggle("classic", s.m === 0);
+  document
+    .getElementById("play")
+    .classList.toggle("classic", [0, 6].includes(s.m));
   document.getElementById("play").classList.toggle("retro", retro);
   if (retro) return drawPitch(s, t, seat, lead);
 
   if (s.hold > 0 || s.winner >= 0) lead = 0;
-  if (s.m === 0) return football(s, t, seat, lead);
+  if ([0, 6].includes(s.m)) return football(s, t, seat, lead);
   renderer ??= new T.WebGLRenderer({ canvas, antialias: true, alpha: false });
   if (mode !== s.m) stadium(s.m);
   const width = Math.round(

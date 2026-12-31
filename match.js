@@ -34,6 +34,7 @@ function reset(s) {
   s.flight = false;
   s.timer = 0;
   s.control = [0, 1];
+  s.passHeld = [false, false];
   s.p = Array.from({ length: s.m === 6 ? 6 : 2 }, (_, i) => ({
     ...point(
       500 - side(i) * [260, 340, 155][i >> 1],
@@ -203,8 +204,8 @@ export function tick(s, inputs) {
       s.left = 0;
     }
   }
-  if (s.m === 2 || s.m === 0) {
-    const scorer = s.m === 0 ? classicStep(s, inputs) : stickStep(s, a);
+  if ([0, 2, 6].includes(s.m)) {
+    const scorer = s.m === 2 ? stickStep(s, a) : classicStep(s, inputs);
     if (scorer >= 0) award(s, scorer);
     return;
   }
@@ -214,16 +215,6 @@ export function tick(s, inputs) {
   for (const [j, p] of s.p.entries()) {
     let i = j % 2,
       u = a[i];
-    if (s.control[i] !== j) {
-      const chase =
-        dist(p, b) < dist(s.p[s.control[i]], b) && s.owner % 2 !== i;
-      const [x, y] = unit(
-        (chase ? b.x : clamp(b.x - side(i) * (j < 4 ? 210 : -155), 100, 900)) -
-          p.x,
-        (chase ? b.y : j < 4 ? 155 : 405) - p.y,
-      );
-      u = { x, y, fire: s.t % 1 < 0.5 };
-    }
     for (let k of ["cd", "dash", "power", "spin"]) p[k] = max(0, p[k] - dt);
     let [x, y] = unit(u.x, u.y);
 
@@ -238,7 +229,7 @@ export function tick(s, inputs) {
       p.vx += 470 * (x || (!y ? side(i) : 0));
       p.vy += 470 * y;
     }
-    let speed = (p.power ? 335 : 229) * (j !== s.control[i] ? 0.78 : 1);
+    let speed = p.power ? 335 : 229;
     p.x = clamp(p.x + (speed * x + p.vx) * dt, 22, 978);
     p.vx *= 0.9;
     {
@@ -275,18 +266,16 @@ export function tick(s, inputs) {
     if (u.fire) p.charge = min(1, p.charge + dt * 1.5);
     if (u.tackle && !p.cd) p.cd = 0.45;
     if (s.owner === j) {
-      const mate = s.m === 6 && u.pass ? s.p[(j + 2) % 6] : null;
-      let [dx, dy] = mate ? unit(mate.x - p.x, mate.y - p.y) : aim;
+      const [dx, dy] = aim;
       b.x = p.x + dx * 31;
       b.y = p.y + dy * 31;
       b.vx = b.vy = 0;
-      if (mate || (!u.fire && p.charge)) {
-        let v = mate ? 540 : (535 + p.charge * 465) * (p.power ? 1.45 : 1);
+      if (!u.fire && p.charge) {
+        let v = (535 + p.charge * 465) * (p.power ? 1.45 : 1);
         b.vx = dx * v;
         b.vy = dy * v;
         s.owner = -1;
         s.loose = 0.11;
-        if (mate) s.control[i] = (j + 2) % 6;
       }
     }
     if (!u.fire) p.charge = 0;

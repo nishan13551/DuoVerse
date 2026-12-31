@@ -1,6 +1,6 @@
 {
   "name": "duoverse",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "description": "Two-player LAN arcade with seven soccer modes and six battle games",
   "main": "server.js",
   "scripts": {

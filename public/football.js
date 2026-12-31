@@ -38,67 +38,66 @@ function shade(y, h, a, b) {
   g.addColorStop(1, b);
   return g;
 }
-function player(p, i, t, lead) {
-  const team = i ? "#08f3dc" : "#ff583e",
-    dark = i ? "#036582" : "#b31448",
-    skin = i ? "#ffbc74" : "#df8653";
-  const step = p.walking ? sin(p.stride + lead * 11) : 0,
-    kick = sin((PI * (p.swing || 0)) / 0.26);
-  const facing = cos(p.heading ?? (i ? PI : 0)) < 0 ? -1 : 1;
+function player(p, index, t, lead, active) {
+  const side = index % 2,
+    team = side ? "#00eddc" : "#ff414c",
+    black = "#151328";
+  const facing = cos(p.heading ?? (side ? PI : 0)) < 0 ? -1 : 1;
+  const stride = (p.stride || 0) + (lead * Math.hypot(p.vx, p.vy)) / 22;
+  const pace = min(1, Math.hypot(p.vx, p.vy) / 220);
+  const step = sin(stride) * pace,
+    kick = sin((PI * max(0, (p.swing || 0) - lead)) / 0.26);
+  const bob = abs(step) * 6 + sin(t * 0.005 + index) * 1.4;
   c.save();
   c.scale(facing, 1);
-  c.translate(0, -abs(step) * 7 + sin(t * 0.005) * 1.6);
-  c.rotate(p.slide ? 0.52 : p.stun ? -0.24 : p.walking ? 0.1 : 0);
-  for (let d of [1, -1]) {
-    const x = d * (14 + step * 17) + (d === 1 ? kick * 37 : 0),
-      y = -10 - abs(step) * 5 - (d === 1 ? kick * 24 : 0);
-    line(d * 12, -48, x, y, ink, 23);
-    line(d * 12, -44, x, y, white, 16);
-    oval(x + 4, y, 18, 10, ink, 3);
-    line(x - 7, y + 5, x + 17, y + 5, team, 4);
-    line(x, y - 4, x + 6, y - 4, white, 3);
-    let hand = d * (35 - step * 10);
-    line(d * 20, -80, hand, -53, ink, 21);
-    line(d * 20, -80, hand, -53, skin, 14);
-    oval(hand, -52, 10, 11, skin, 3);
-    oval(d * 23, -77, 13, 14, team, 3);
+  c.translate(0, -52 - bob);
+  c.rotate(p.slide ? 0.65 : p.stun ? -0.25 : pace * 0.12);
+  for (const d of [-1, 1]) {
+    const swing = d * step,
+      lift = max(0, d * cos(stride)) * pace,
+      shoot = d === 1 ? kick : 0;
+    const footX = d * 11 + swing * 23 + shoot * 37,
+      footY = 43 - lift * 16 - shoot * 34 + bob;
+    const kneeX = d * 7 + swing * 13 + lift * 13 + shoot * 17;
+    line(0, 0, kneeX, 20 - shoot * 10, black, 14);
+    line(kneeX, 20 - shoot * 10, footX, footY, black, 13);
+    line(footX - 4, footY, footX + 10, footY, black, 17);
+    line(footX - 4, footY, footX + 10, footY, team, 9);
+    const elbow = d * 23 - swing * 10;
+    line(0, -35, elbow, -16, black, 12);
+    line(elbow, -16, d * 30 - swing * 16, -12 - 16 * abs(step), black, 12);
   }
-  oval(0, -47, 29, 16, ink);
-  oval(0, -70, 29, 29, shade(-90, 46, team, dark), 4);
-  line(-20, -55, 19, -55, team, 4);
-  c.font = "27px Arc";
-  c.textAlign = "center";
+  line(0, -40, 0, 0, black, 27);
+  line(0, -36, 0, -9, team, 22);
+  c.save();
+  c.scale(facing, 1);
+  c.font = "23px Arc";
   c.fillStyle = white;
-  c.save();
-  c.scale(facing, 1);
-  c.fillText(i ? "9" : "7", 5 * facing, -59);
+  c.textAlign = "center";
+  c.fillText(String([7, 9, 4, 5, 11, 10][index]), 0, -14);
   c.restore();
-  c.translate(2, -126);
-  c.rotate(-0.07 + step * 0.06);
-  oval(-40, 6, 11, 14, skin, 4);
-  oval(0, 0, 46, 42, shade(-20, 60, "#ffcf8a", skin), 5);
-  oval(1, 29, 25, 7, "#af483640");
-  for (let x of [-10, 30]) {
-    oval(x, 4, 10, 13, white);
-    oval(x + 3, 4, 6, 11, ink);
-    oval(x + 5, 0, 2.5, 3, white);
-    line(x - 10, x < 0 ? -16 : -11, x + 9, x < 0 ? -11 : -16, ink, 6);
+  oval(2, -69, 30, 30, black);
+  for (const x of [2, 22]) {
+    oval(x, -66, 4.5, 8, white);
+    line(x - 6, -78, x + 6, -74, black, 4);
   }
-  line(7, 23, 21, 21, ink, 5);
-  line(9, 22, 18, 21, white, 2);
-  oval(-12, -32, 43, 19, ink);
-  oval(-36, -12, 10, 26, ink);
-  for (let j = 0; j < 6; j++) {
-    const x = j * 15 - 39,
-      y = -30 - 12 * sin(j * 0.62) - (i ? j * 2 : 0);
-    oval(
-      x,
-      y,
-      16,
-      i ? 16 : 19,
-      shade(y - 16, 25, i ? "#514079" : "#653545", ink),
-    );
-    oval(x - 3, y - 10, 6, 2, "#ffffff24");
+  const wave = sin(t * 0.014 + index) * 4;
+  line(-23, -82, -51 - pace * 12, -77 + wave, black, 12);
+  line(-23, -82, -51 - pace * 12, -77 + wave, team, 7);
+  line(-24, -82, -43, -65 - wave, team, 6);
+  line(-26, -83, 28, -79, black, 13);
+  line(-26, -83, 28, -79, team, 8);
+  if (active) {
+    c.beginPath();
+    c.moveTo(-14, -126);
+    c.lineTo(14, -126);
+    c.lineTo(0, -107);
+    c.closePath();
+    c.strokeStyle = black;
+    c.lineWidth = 6;
+    c.stroke();
+    c.fillStyle = "#fff441";
+    c.fill();
   }
   c.restore();
 }
@@ -121,8 +120,14 @@ export function football(s, t, seat, lead) {
     i,
     pos: [x, y],
   } of actors) {
-    oval(x + 6, y, i === 2 ? 24 : 52, i === 2 ? 9 : 17, "#11312266");
-    if (i === seat) {
+    oval(
+      x + 6,
+      y,
+      i === s.p.length ? 24 : 52,
+      i === s.p.length ? 9 : 17,
+      "#11312266",
+    );
+    if (i === s.control[seat]) {
       oval(x, y, 56, 19, "#ffffff18");
       c.strokeStyle = "#fff679";
       c.lineWidth = 5;
@@ -146,13 +151,13 @@ export function football(s, t, seat, lead) {
     i,
     pos: [x, y],
   } of actors.sort((a, b) =>
-    a.i === 2 ? 1 : b.i === 2 ? -1 : a.pos[1] - b.pos[1],
+    a.i === s.p.length ? 1 : b.i === s.p.length ? -1 : a.pos[1] - b.pos[1],
   )) {
     c.save();
     c.translate(x, y);
     const z = 0.74 + p.y * 0.00075;
     c.scale(z, z);
-    if (i < 2) player(p, i, t, lead);
+    if (i < s.p.length) player(p, i, t, lead, i === s.control[seat]);
     else {
       c.translate(0, -21);
       oval(0, 0, 23, 23, shade(-16, 39, white, "#9da3c1"), 4);

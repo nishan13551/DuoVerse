@@ -49,7 +49,7 @@ The script verifies the signature and writes `build/DuoVerse.apk`. Updating an i
 | Power Football | Collect the gold pickup to boost speed and shot strength. |
 | Crossbar Challenge | Aim at a moving target on the goal. Five turns each, then sudden-death pairs. |
 | Golden Goal | First goal wins. |
-| Team Football | Two CPU teammates on each side. Pass to transfer control. |
+| Stick 3v3 | Aim the joystick toward a teammate and press Pass (F on PC). The gold marker moves to the receiver immediately. |
 
 Classic, Stick Kick, Power and Team offer 2, 3 and 5 minute matches with golden-goal overtime.
 

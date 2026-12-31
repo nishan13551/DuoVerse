@@ -81,6 +81,12 @@ test("team pass transfers control", () => {
   let s = live(6);
   s.owner = 0;
   tick(s, [{ x: 1, y: 0, pass: true }, idle[1]]);
+  assert.equal(s.control[0], 4);
+  for (let k = 0; k < 40; k++) tick(s, [{ ...idle[0], pass: true }, idle[1]]);
+  assert.equal(s.owner, 4);
+  assert.equal(s.control[0], 4);
+  tick(s, idle);
+  tick(s, [{ x: 0, y: -1, pass: true }, idle[1]]);
   assert.equal(s.control[0], 2);
 });
 test("six distinct battle scoring conditions", () => {

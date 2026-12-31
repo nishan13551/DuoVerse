@@ -137,6 +137,15 @@ async function connect(init) {
     }
     if (a.game?.m !== game?.m || a.game?.turn !== game?.turn) reset();
     state = a;
+    previous =
+      game &&
+      a.game &&
+      game.m === a.game.m &&
+      game.t < a.game.t &&
+      a.game.t - game.t < 0.12 &&
+      !game.hold
+        ? game
+        : null;
     game = a.game;
     snapshotTime = performance.now();
     $("home").hidden = true;
@@ -148,7 +157,25 @@ async function connect(init) {
       tab = +(a.mode >= 7);
       menu();
     }
-    if (game) hud();
+    if (game) {
+      const key = [
+        game.m,
+        game.turn,
+        game.owner,
+        game.winner,
+        game.hold > 0,
+        game.notice,
+        game.extra,
+        Math.ceil(game.left),
+        ...game.score.map(Math.floor),
+        state.ready,
+        seat,
+      ].join();
+      if (key !== lastHud) {
+        lastHud = key;
+        hud();
+      }
+    } else lastHud = "";
   };
 }
 const saved = location.hash === "#phonehost" ? null : sessionStorage.duo;
@@ -304,7 +331,11 @@ function hud() {
   dash.hidden = stick || m === 4;
   dash.textContent = pen ? "Dive" : "Dash";
   jump.hidden = pen || m >= 7;
-  jump.textContent = stick ? "Jump" : m === 6 ? "Pass" : "Tackle";
+  jump.textContent = stick
+    ? "Jump"
+    : m === 6 && s.owner % 2 === seat
+      ? "Pass"
+      : "Tackle";
   fire.hidden = m === 11;
   fire.textContent = stick ? "Kick" : m >= 7 ? "Fire" : "Shoot";
   $("hint").textContent =
@@ -344,8 +375,8 @@ function transmit() {
     fire: held("Space") || !!input.fire,
     jump: held("KeyW") || !!input.jump,
     dash: held("ShiftLeft") || !!input.dash,
-    tackle: held("KeyE") || !!input.jump,
-    pass: held("KeyF") || (!!input.jump && game.m === 6),
+    tackle: held("KeyE") || (!!input.jump && !input.pass),
+    pass: held("KeyF") || (!!input.jump && input.pass),
   };
   if (aim) [data.ax, data.ay] = aim;
   send(data);
@@ -400,7 +431,9 @@ $("play").onpointerdown = (e) => {
   let k = e.target.dataset.key;
   if (k) {
     input[k] = true;
-    if (k === "fire" && game.m === 0) shoot = { id: e.pointerId, y: e.clientY };
+    if (k === "jump") input.pass = game.m === 6 && game.owner % 2 === seat;
+    if (k === "fire" && [0, 6].includes(game.m))
+      shoot = { id: e.pointerId, y: e.clientY };
   } else if (
     pointer === null &&
     (e.target.closest("#pad") ||
@@ -444,14 +477,45 @@ function place() {
     bottom: "auto",
   });
 }
+let previous,
+  lastHud = "";
+function betweenFrames(t) {
+  if (!previous || !state.ready) return game;
+  const mix = Math.min(
+    1,
+    Math.max(0, (t - snapshotTime) / ((game.t - previous.t) * 1000)),
+  );
+  if (mix >= 1) return game;
+  function blend(current, old) {
+    if (!old || Math.hypot(current.x - old.x, current.y - old.y) > 115)
+      return current;
+    const out = { ...current };
+    for (const k of ["x", "y", "stride", "swing", "spin", "angle"]) {
+      if (Number.isFinite(old[k]) && Number.isFinite(current[k]))
+        out[k] = old[k] + (current[k] - old[k]) * mix;
+    }
+    return out;
+  }
+  return {
+    ...game,
+    p: game.p.map((p, i) => blend(p, previous.p[i])),
+    b: blend(game.b, previous.b),
+  };
+}
 function frame(t) {
   if (game)
     render(
-      game,
+      betweenFrames(t),
       t,
       seat,
       state.ready
-        ? Math.min(0.065, Math.max(0, t - snapshotTime + latency) / 1000)
+        ? Math.min(
+            0.065,
+            Math.max(
+              0,
+              t - snapshotTime - (previous ? (game.t - previous.t) * 1000 : 0),
+            ) / 1000,
+          )
         : 0,
     );
   requestAnimationFrame(frame);

@@ -5,7 +5,7 @@ export const modes = [
   ["Power Football", "Collect gold stars for speed and a super shot."],
   ["Crossbar Challenge", "Shoot at the moving target. Five turns each."],
   ["Golden Goal", "First goal wins the match."],
-  ["Team Football", "Two teammates per side. Pass to switch players."],
+  ["Stick 3v3", "Aim with movement. Pass takes control of the receiver."],
   ["Foam Rush", "Three tags per knockout. First to five."],
   ["Ricochet", "Bounce darts off walls. One hit scores."],
   ["Crown Clash", "Control the center ring for 20 seconds."],
